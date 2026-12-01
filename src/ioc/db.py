@@ -84,3 +84,14 @@ def store(conn, rows) -> int:
         n+=1
     conn.commit()
     return n
+
+from datetime import datetime, timezone
+def snapshot_urlhaus(conn, rows):
+    taken = datetime.now(timezone.utc).isoformat()
+    conn.executemany(
+        'insert or ignore into urlhaus_snapshot (url, snapshot_at, status) values (?,?,?)',
+        [(r['value'], taken, r['status']) for r in rows
+         if r.get('status') in ('online', 'offline')]
+    )
+
+    conn.commit()
