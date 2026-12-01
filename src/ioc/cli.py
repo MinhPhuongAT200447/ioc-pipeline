@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 from .collect import fetch_threatfox, fetch_urlhaus, make_session
 from .db import connect, snapshot_urlhaus, store
 
+from .whitelist import apply as apply_whitelist, load_domains
+
 def cmd_collect(conn, days: int) -> None:
     session = make_session()
     tf = fetch_threatfox(session, days)
@@ -23,14 +25,25 @@ def cmd_collect(conn, days: int) -> None:
     print('URLhaus  :', len(uh))
     print('Tổng IoC trong cơ sở dữ liệu:', conn.execute('SELECT COUNT(*) FROM ioc').fetchone()[0])
 
+def cmd_whitelist(conn, tranco: str, top_n: int) -> None:
+    apply_whitelist(conn, load_domains(tranco, top_n))
+    rows = conn.execute('select ioc_type, whitelisted, count(*) from ioc '
+                        'group by ioc_type, whitelisted order by ioc_type, whitelisted').fetchall()
+    for t, w, n in rows:
+        print(f'{t:7s} whitelisted={w}: {n}')
+
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect'])
+    p.add_argument('command', choices=['collect', 'whitelist'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
+    p.add_argument('--tranco', default='data/tranco.csv')
+    p.add_argument('--top-n', type=int, default=10000)
     a=p.parse_args(argv)
     os.makedirs(os.path.dirname(a.db) or '.', exist_ok=True)
     conn=connect(a.db)
     if a.command == 'collect':
         cmd_collect(conn, a.days)
+    elif a.command == 'whitelist':
+        cmd_whitelist(conn, a.tranco, a.top_n)
