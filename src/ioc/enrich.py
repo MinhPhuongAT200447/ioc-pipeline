@@ -64,31 +64,33 @@ def budget_left(conn, service):
                         (service, since)).fetchone()[0]
     return max(0, DAILY_LIMIT[service] - used)
 
-def pick_batch(conn, service, limit):
-    types = SERVICE_TYPES[service]
+def pick_batch(conn, service, limit, types=None):
+    allowed = SERVICE_TYPES[service]
+    types = tuple(t for t in (types or allowed) if t in allowed)
     marks = ','.join('?' * len(types))
     return conn.execute(f'''
-    SELECT i.id, i.ioc_type, i.value
-    FROM ioc i
-    LEFT JOIN enrichment e ON e.ioc_id = i.id AND e.service = ?
-    JOIN ioc_source s ON s.ioc_id = i.id
-    WHERE i.whitelisted != 1 AND i.ioc_type IN ({marks})
-        AND (e.ioc_id IS NULL OR e.status = 'error'
-            OR julianday('now') - julianday(e.fetched_at) >
-                CASE i.ioc_type WHEN 'ip' THEN 1.0 WHEN 'domain' THEN 3.0
-                                WHEN 'url' THEN 1.0 ELSE 30.0 END)
-    GROUP BY i.id
-    ORDER BY (e.ioc_id IS NOT NULL),
-                ABS(COALESCE(MAX(s.confidence), 0.5) - 0.5)
-    LIMIT ?''', (service, *types, limit)).fetchall()
+        SELECT i.id, i.ioc_type, i.value
+        FROM ioc i
+        LEFT JOIN enrichment e ON e.ioc_id = i.id AND e.service = ?
+        JOIN ioc_source s ON s.ioc_id = i.id
+        WHERE i.whitelisted != 1 AND i.ioc_type IN ({marks})
+          AND (e.ioc_id IS NULL OR e.status = 'error'
+               OR julianday('now') - julianday(e.fetched_at) >
+                  CASE i.ioc_type WHEN 'ip' THEN 1.0 WHEN 'domain' THEN 3.0
+                                  WHEN 'url' THEN 1.0 ELSE 30.0 END)
+        GROUP BY i.id
+        ORDER BY (e.ioc_id IS NOT NULL),
+                 ABS(COALESCE(MAX(s.confidence), 0.5) - 0.5),
+                 RANDOM()
+        LIMIT ?''', (service, *types, limit)).fetchall()
 
-def run_enrichment(conn, service, key, limit=None):
+def run_enrichment(conn, service, key, limit=None, types=None):
     n = budget_left(conn, service)
     if limit:
         n = min(n, limit)
     counts = {'ok': 0, 'not_found': 0, 'error': 0}
     session = requests.Session()
-    for ioc_id, t, v in pick_batch(conn, service, n):
+    for ioc_id, t, v in pick_batch(conn, service, n, types):
         resp = lookup(session, service, key, t, v)
         counts[save(conn, ioc_id, service, resp)] += 1
         if resp is not None and resp.headers.get('X-RateLimit-Remaining') == '0':

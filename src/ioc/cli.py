@@ -34,10 +34,9 @@ def cmd_whitelist(conn, tranco: str, top_n: int) -> None:
     for t, w, n in rows:
         print(f'{t:7s} whitelisted={w}: {n}')
 
-def cmd_enrich(conn, service: str, limit) -> None:
+def cmd_enrich(conn, service: str, limit, types) -> None:
     key = os.environ['ABUSEIPDB_KEY' if service == 'abuseipdb' else 'VT_KEY']
-    print(service, run_enrichment(conn, service, key, limit))
-
+    print(service, types or 'tất cả loại', run_enrichment(conn, service, key, limit, types))
 
 def main(argv=None):
     load_dotenv()
@@ -49,6 +48,7 @@ def main(argv=None):
     p.add_argument('--top-n', type=int, default=10000)
     p.add_argument('--service', choices=['abuseipdb', 'virustotal'], default='abuseipdb')
     p.add_argument('--limit', type=int)
+    p.add_argument('--types', nargs='+', choices=['ip', 'domain', 'url', 'sha256'])
     a=p.parse_args(argv)
     os.makedirs(os.path.dirname(a.db) or '.', exist_ok=True)
     conn=connect(a.db)
@@ -57,4 +57,5 @@ def main(argv=None):
     elif a.command == 'whitelist':
         cmd_whitelist(conn, a.tranco, a.top_n)
     elif a.command == 'enrich':
-        cmd_enrich(conn, a.service, a.limit)
+        cmd_enrich(conn, a.service, a.limit, a.types)
+        
