@@ -42,10 +42,14 @@ def cmd_score(conn):
     from ioc import scoring
     print(scoring.compute_all(conn))
 
+def cmd_export(conn):
+    from ioc import export
+    print({"rows": export.export_csv(conn, "out/iocs.csv")})
+
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score'])
+    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--tranco', default='data/tranco.csv')
@@ -63,5 +67,7 @@ def main(argv=None):
     elif a.command == 'enrich':
         cmd_enrich(conn, a.service, a.limit, a.types)
     elif a.command == "score":
-        cmd_score(conn)   
+        cmd_score(conn)
+    elif a.command == 'export':
+        cmd_export(conn)
 
