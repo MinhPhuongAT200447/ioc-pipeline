@@ -38,10 +38,14 @@ def cmd_enrich(conn, service: str, limit, types) -> None:
     key = os.environ['ABUSEIPDB_KEY' if service == 'abuseipdb' else 'VT_KEY']
     print(service, types or 'tất cả loại', run_enrichment(conn, service, key, limit, types))
 
+def cmd_score(conn):
+    from ioc import scoring
+    print(scoring.compute_all(conn))
+
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect', 'whitelist', 'enrich'])
+    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--tranco', default='data/tranco.csv')
@@ -58,4 +62,6 @@ def main(argv=None):
         cmd_whitelist(conn, a.tranco, a.top_n)
     elif a.command == 'enrich':
         cmd_enrich(conn, a.service, a.limit, a.types)
-        
+    elif a.command == "score":
+        cmd_score(conn)   
+
