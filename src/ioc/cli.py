@@ -46,10 +46,14 @@ def cmd_export(conn):
     from ioc import export
     print({"rows": export.export_csv(conn, "out/iocs.csv")})
 
+def cmd_misp(conn):
+    from ioc import misp_export
+    print(misp_export.export_misp(conn))
+
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export'])
+    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export', 'misp'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--tranco', default='data/tranco.csv')
@@ -70,4 +74,6 @@ def main(argv=None):
         cmd_score(conn)
     elif a.command == 'export':
         cmd_export(conn)
+    elif a.command == 'misp':
+        cmd_misp(conn)
 
