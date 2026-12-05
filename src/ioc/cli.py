@@ -1,3 +1,4 @@
+import sys
 import argparse
 import os
 from collections import Counter
@@ -54,7 +55,7 @@ def cmd_misp(conn):
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export', 'misp'])
+    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export', 'misp', 'run'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--tranco', default='data/tranco.csv')
@@ -66,6 +67,9 @@ def main(argv=None):
     p.add_argument('--max-age-h', type=float)
     a=p.parse_args(argv)
     os.makedirs(os.path.dirname(a.db) or '.', exist_ok=True)
+    if a.command == 'run':
+        from ioc.pipeline import run_all
+        sys.exit(run_all())
     conn=connect(a.db)
     if a.command == 'collect':
         cmd_collect(conn, a.days)
@@ -79,4 +83,6 @@ def main(argv=None):
         cmd_export(conn)
     elif a.command == 'misp':
         cmd_misp(conn)
+    
+    
 
