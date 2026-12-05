@@ -64,7 +64,7 @@ def budget_left(conn, service):
                         (service, since)).fetchone()[0]
     return max(0, DAILY_LIMIT[service] - used)
 
-def pick_batch(conn, service, limit, types=None):
+def pick_batch(conn, service, limit, types=None, online_only=False, max_age_h=None):
     allowed = SERVICE_TYPES[service]
     types = tuple(t for t in (types or allowed) if t in allowed)
     marks = ','.join('?' * len(types))
@@ -78,19 +78,28 @@ def pick_batch(conn, service, limit, types=None):
                OR julianday('now') - julianday(e.fetched_at) >
                   CASE i.ioc_type WHEN 'ip' THEN 1.0 WHEN 'domain' THEN 3.0
                                   WHEN 'url' THEN 1.0 ELSE 30.0 END)
+          AND (? = 0 OR i.ioc_type != 'url' OR i.value IN (
+                 SELECT url FROM urlhaus_snapshot
+                 WHERE snapshot_at = (SELECT MAX(snapshot_at) FROM urlhaus_snapshot)
+                   AND status = 'online'))
         GROUP BY i.id
+        HAVING ? IS NULL
+               OR (julianday('now') - julianday(MIN(s.first_seen))) * 24 <= ?
         ORDER BY (e.ioc_id IS NOT NULL),
                  ABS(COALESCE(MAX(s.confidence), 0.5) - 0.5),
                  RANDOM()
-        LIMIT ?''', (service, *types, limit)).fetchall()
+        LIMIT ?''',
+        (service, *types, int(online_only), max_age_h, max_age_h, limit)).fetchall()
 
-def run_enrichment(conn, service, key, limit=None, types=None):
+
+def run_enrichment(conn, service, key, limit=None, types=None,
+                   online_only=False, max_age_h=None):
     n = budget_left(conn, service)
     if limit:
         n = min(n, limit)
     counts = {'ok': 0, 'not_found': 0, 'error': 0}
     session = requests.Session()
-    for ioc_id, t, v in pick_batch(conn, service, n, types):
+    for ioc_id, t, v in pick_batch(conn, service, n, types, online_only, max_age_h):
         resp = lookup(session, service, key, t, v)
         counts[save(conn, ioc_id, service, resp)] += 1
         if resp is not None and resp.headers.get('X-RateLimit-Remaining') == '0':
