@@ -55,7 +55,7 @@ def cmd_misp(conn):
 def main(argv=None):
     load_dotenv()
     p = argparse.ArgumentParser(prog='ioc')
-    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export', 'misp', 'run'])
+    p.add_argument('command', choices=['collect', 'whitelist', 'enrich', 'score', 'export', 'misp', 'run', 'misp_push'])
     p.add_argument('--db', default='data/ioc.sqlite')
     p.add_argument('--days', type=int, default=1)
     p.add_argument('--tranco', default='data/tranco.csv')
@@ -83,6 +83,9 @@ def main(argv=None):
         cmd_export(conn)
     elif a.command == 'misp':
         cmd_misp(conn)
+    elif a.command == 'misp_push':
+        from ioc.misp_push import push
+        print(push())
     
     
 
