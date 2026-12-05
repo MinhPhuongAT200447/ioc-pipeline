@@ -19,7 +19,7 @@ STEPS = [
     ("score",     ["score"]),
     ("export",    ["export"]),
     ("misp",      ["misp"]),
-    ('misp_push', ['misp_push']),
+    ("misp_push", ["misp_push"]),
 ]
 
 
